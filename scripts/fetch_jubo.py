@@ -13,8 +13,8 @@ KST = timezone(timedelta(hours=9))
 SPLIT_MODE = os.environ.get("SPLIT_MODE", "auto")
 PAGE_ORDER = [1, 2, 3, 0]
 
-MAX_FETCH = 8      # 게시판에서 한 번에 확인할 최근 주보 개수 (8주 = 약 2개월)
-MAX_ARCHIVE = 20   # 누적 보관할 최대 주보 개수
+MAX_FETCH = 10     # 게시판에서 최소 8주 이상 확보하기 위해 최근 10주 확인
+MAX_ARCHIVE = 24   # 누적 보관할 최대 주보 개수
 
 
 def download_image(url: str, cookies: list) -> Image.Image:
@@ -74,7 +74,7 @@ def split_into_4_pages(images: list) -> list:
 
 
 def parse_date(text: str):
-    m = re.search(r"(20\d{2})년\s*(\d{1,2})월\s*(\d{1,2})일", text or "")
+    m = re.search(r"(20\d{2})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일", text or "")
     if not m:
         return None, None
     y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
@@ -109,6 +109,28 @@ def load_existing_issues() -> dict:
     return issues_map
 
 
+def collect_images_from_page(detail_page) -> list:
+    detail_url = detail_page.url
+    imgs = detail_page.eval_on_selector_all(
+        "img",
+        """els => els.map(e => ({
+            src: e.currentSrc || e.src,
+            w: e.naturalWidth,
+            h: e.naturalHeight
+        }))"""
+    )
+    img_urls = []
+    for item in imgs:
+        src = item.get("src", "")
+        if not src or src.startswith("data:"):
+            continue
+        if item.get("w", 0) >= 400 and item.get("h", 0) >= 400:
+            full_url = urljoin(detail_url, src)
+            if full_url not in img_urls:
+                img_urls.append(full_url)
+    return img_urls
+
+
 def main():
     os.makedirs("images", exist_ok=True)
     issues_map = load_existing_issues()
@@ -122,36 +144,36 @@ def main():
         page.goto(BOARD_URL, wait_until="networkidle", timeout=60000)
         page.wait_for_timeout(3000)
 
-        # 각 '주보보기' 버튼과 같은 카드 안의 날짜 텍스트 추출
         btn_locator = page.locator("text=주보보기")
         total_btns = min(btn_locator.count(), MAX_FETCH)
         if total_btns == 0:
             raise RuntimeError("게시판에서 '주보보기' 버튼을 찾지 못했습니다.")
 
+        # 게시판 목록에서 각 카드의 고유 날짜와 링크(href) 먼저 추출
         entries = []
         for idx in range(total_btns):
-            try:
-                card_text = btn_locator.nth(idx).evaluate("""el => {
-                    let cur = el;
-                    for (let i = 0; i < 6 && cur; i++) {
-                        if (/20\\d{2}년\\s*\\d{1,2}월\\s*\\d{1,2}일/.test(cur.innerText || '')) {
-                            return cur.innerText;
-                        }
-                        cur = cur.parentElement;
+            info = btn_locator.nth(idx).evaluate("""el => {
+                const a = el.closest('a');
+                const href = a && a.href && !a.href.startsWith('javascript:') ? a.href : '';
+                let cur = el;
+                for (let i = 0; i < 8 && cur; i++) {
+                    const txt = cur.innerText || '';
+                    const matches = txt.match(/20\\d{2}\\s*년\\s*\\d{1,2}\\s*월\\s*\\d{1,2}\\s*일/g);
+                    if (matches && matches.length === 1) {
+                        return { text: matches[0], href: href };
                     }
-                    return '';
-                }""")
-                dk, label = parse_date(card_text)
-                entries.append((idx, dk, label))
-            except Exception:
-                entries.append((idx, None, None))
+                    cur = cur.parentElement;
+                }
+                return { text: '', href: href };
+            }""")
+            dk, label = parse_date(info.get("text", ""))
+            entries.append((idx, dk, label, info.get("href", "")))
+            print(f"[LIST #{idx+1}] date={dk}, label={label}, href={info.get('href', '')[:60]}")
 
-        print(f"[INFO] 게시판에서 {len(entries)}개 주보 항목 확인")
-
-        for idx, date_key, date_label in entries:
-            # 2번째 항목부터는 이미 받아둔 날짜면 건너뛰기 (최신 1개는 수정본 반영을 위해 항상 갱신)
+        for idx, date_key, date_label, href in entries:
+            # 2번째 항목부터는 이미 저장된 날짜면 건너뛰기 (최신 1개는 수정본 반영 위해 갱신)
             if idx > 0 and date_key and issue_files_exist(date_key):
-                print(f"[SKIP] 이미 저장됨: {date_label} ({date_key})")
+                print(f"[SKIP] 이미 저장됨: {date_label}")
                 issues_map[date_key] = {
                     "date": date_key,
                     "label": date_label,
@@ -159,63 +181,50 @@ def main():
                 }
                 continue
 
+            detail_page = None
+            opened_new_tab = False
             try:
-                # 현재 페이지가 게시판이 아니면 다시 게시판으로 이동
-                if BOARD_URL not in page.url:
-                    page.goto(BOARD_URL, wait_until="networkidle", timeout=60000)
-                    page.wait_for_timeout(2000)
-
-                target_btn = page.locator("text=주보보기").nth(idx)
-                opened_new_tab = False
-                try:
-                    with context.expect_page(timeout=5000) as new_page_info:
-                        target_btn.click()
-                    detail_page = new_page_info.value
-                    detail_page.wait_for_load_state("networkidle", timeout=30000)
+                # 링크(href)가 있으면 새 탭으로 바로 열기 (가장 빠르고 안정적)
+                if href and href != BOARD_URL:
+                    detail_page = context.new_page()
                     opened_new_tab = True
-                except Exception:
-                    detail_page = page
-                    detail_page.wait_for_load_state("networkidle", timeout=30000)
+                    detail_page.goto(href, wait_until="networkidle", timeout=45000)
+                else:
+                    if page.url != BOARD_URL:
+                        page.goto(BOARD_URL, wait_until="networkidle", timeout=60000)
+                        page.wait_for_timeout(2000)
+                    target_btn = page.locator("text=주보보기").nth(idx)
+                    try:
+                        with context.expect_page(timeout=5000) as new_page_info:
+                            target_btn.click()
+                        detail_page = new_page_info.value
+                        detail_page.wait_for_load_state("networkidle", timeout=30000)
+                        opened_new_tab = True
+                    except Exception:
+                        detail_page = page
+                        detail_page.wait_for_load_state("networkidle", timeout=30000)
 
                 detail_page.wait_for_timeout(2500)
-                detail_url = detail_page.url
 
                 if not date_key:
                     dk2, lb2 = parse_date(detail_page.inner_text("body"))
-                    date_key = dk2 or datetime.now(KST).strftime("%Y-%m-%d")
-                    date_label = lb2 or datetime.now(KST).strftime("%Y년 %m월 %d일")
+                    date_key = dk2 or f"unknown-{idx+1:02d}"
+                    date_label = lb2 or f"주보 #{idx+1}"
 
-                imgs = detail_page.eval_on_selector_all(
-                    "img",
-                    """els => els.map(e => ({
-                        src: e.currentSrc || e.src,
-                        w: e.naturalWidth,
-                        h: e.naturalHeight
-                    }))"""
-                )
-                img_urls = []
-                for item in imgs:
-                    src = item.get("src", "")
-                    if not src or src.startswith("data:"):
-                        continue
-                    if item.get("w", 0) >= 400 and item.get("h", 0) >= 400:
-                        full_url = urljoin(detail_url, src)
-                        if full_url not in img_urls:
-                            img_urls.append(full_url)
-
+                img_urls = collect_images_from_page(detail_page)
                 cookies = context.cookies()
 
-                if opened_new_tab:
+                if opened_new_tab and detail_page:
                     detail_page.close()
-                else:
+                elif not opened_new_tab:
                     page.goto(BOARD_URL, wait_until="networkidle", timeout=60000)
                     page.wait_for_timeout(1500)
 
                 if not img_urls:
-                    print(f"[WARN] 이미지 없음: {date_label}")
+                    print(f"[WARN] 이미지 없음: #{idx+1} {date_label}")
                     continue
 
-                print(f"[INFO] 수집 중: {date_label} ({len(img_urls)}장)")
+                print(f"[INFO] 수집 중: #{idx+1} {date_label} ({len(img_urls)}장)")
                 downloaded = [download_image(u, cookies) for u in img_urls]
                 pages = split_into_4_pages(downloaded)
 
@@ -229,13 +238,17 @@ def main():
                     "label": date_label,
                     "pages": build_pages_meta(out_dir),
                 }
-                print(f"[INFO] 저장 완료: {out_dir}")
+                print(f"[OK] 저장 완료: {out_dir}")
             except Exception as e:
-                print(f"[WARN] 항목 #{idx} 처리 실패: {e}")
+                print(f"[WARN] 항목 #{idx+1} ({date_label}) 실패: {e}")
+                if opened_new_tab and detail_page:
+                    try:
+                        detail_page.close()
+                    except Exception:
+                        pass
 
         browser.close()
 
-    # 최신 날짜순 정렬 및 최대 개수 유지
     sorted_issues = sorted(issues_map.values(), key=lambda x: x["date"], reverse=True)[:MAX_ARCHIVE]
     if not sorted_issues:
         raise RuntimeError("저장된 주보가 하나도 없습니다.")
@@ -250,7 +263,7 @@ def main():
     }
     with open("data.json", "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2)
-    print(f"[INFO] data.json 업데이트 완료 (총 {len(sorted_issues)}주 보관)")
+    print(f"[DONE] data.json 업데이트 완료 (총 {len(sorted_issues)}주 보관)")
 
 
 if __name__ == "__main__":
