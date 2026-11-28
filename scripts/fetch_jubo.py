@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 BOARD_URL = "https://www.centum.org/?idx=c65f8e88d2084f/c65f8e997208a8"
 KST = timezone(timedelta(hours=9))
 SPLIT_MODE = os.environ.get("SPLIT_MODE", "auto")
-PAGE_ORDER = [0, 1, 2, 3]
+PAGE_ORDER = [1, 2, 3, 0]
 
 
 def download_image(url: str, cookies: list) -> Image.Image:
