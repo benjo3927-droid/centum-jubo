@@ -1,0 +1,38 @@
+name: Update Centum Jubo Automatically
+
+on:
+  schedule:
+    - cron: '0 12 * * 6'
+    - cron: '30 22 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          playwright install chromium
+
+      - name: Fetch latest jubo and split into 4 pages
+        run: python scripts/fetch_jubo.py
+
+      - name: Commit and push updated jubo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add images/ data.json
+          git diff --staged --quiet || git commit -m "chore: update weekly jubo"
+          git push
