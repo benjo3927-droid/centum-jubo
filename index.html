@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
-  <title>센텀장로교회 모바일 주보</title>
+  <title>센텀장로교회 주보</title>
   <style>
     :root {
       --primary: #1f4e79;
@@ -34,19 +34,34 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 12px 16px 8px;
+      gap: 8px;
+      padding: 11px 14px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .brand-icon {
+      width: 22px;
+      height: 26px;
+      flex-shrink: 0;
     }
     .church-name {
       font-size: 17px;
-      font-weight: 700;
-      letter-spacing: -0.3px;
+      font-weight: 800;
+      letter-spacing: -0.4px;
+      white-space: nowrap;
     }
     .jubo-date {
       font-size: 13px;
       background: rgba(255, 255, 255, 0.18);
       padding: 4px 10px;
       border-radius: 999px;
-      font-weight: 500;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .tabs {
       display: grid;
@@ -96,6 +111,7 @@
       padding: 5px 10px;
       border-radius: 6px;
       cursor: pointer;
+      white-space: nowrap;
     }
     .viewer-card {
       background: var(--card);
@@ -171,17 +187,20 @@
   </style>
 </head>
 <body>
-<header>
-  <div class="header-top" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 16px;">
-    <div style="display: flex; align-items: center; gap: 8px;">
-      <!-- 핑크원 속 원본 공식 로고 반영 (마크 + 텍스트) -->
-      <img src="https://www.centum.org/_files/6H1KXhy6X.jpeg" alt="센텀장로교회 로고" style="height: 24px; width: auto;" />
-      <span class="church-name" style="font-size: 15px; font-weight: 700; color: #fff; white-space: nowrap;">주보</span>
+  <header>
+    <div class="header-top">
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 40 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="6" y="10" width="28" height="32" rx="6" fill="#2e8b57"/>
+          <rect x="16" y="2" width="8" height="44" rx="1.5" fill="#d32f2f"/>
+          <rect x="2" y="13" width="36" height="8" rx="1.5" fill="#d32f2f"/>
+        </svg>
+        <span class="church-name">센텀장로교회</span>
+      </div>
+      <div class="jubo-date" id="jubo-title">불러오는 중...</div>
     </div>
-    <div class="jubo-date" id="jubo-title" style="font-size: 12px; background: rgba(255, 255, 255, 0.18); padding: 4px 10px; border-radius: 999px; font-weight: 500; white-space: nowrap;">2026년 11월 22일 주보</div>
-  </div>
-  <nav class="tabs" id="tabs" aria-label="주보 페이지 선택"></nav>
-</header>
+    <nav class="tabs" id="tabs" aria-label="주보 페이지 선택"></nav>
+  </header>
 
   <main>
     <div class="hint-bar">
@@ -211,7 +230,9 @@
       try {
         const res = await fetch(`data.json?t=${cacheBuster}`);
         const data = await res.json();
-        document.getElementById('jubo-title').textContent = data.title || '최신 주보';
+        const rawTitle = data.title || '';
+        const cleanDate = rawTitle.replace(/\s*주보\s*$/, '').trim();
+        document.getElementById('jubo-title').textContent = cleanDate || '최신 주보';
         if (data.source_url) {
           document.getElementById('source-link').href = data.source_url;
         }
