@@ -34,34 +34,59 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
-      padding: 11px 14px;
+      gap: 6px;
+      padding: 10px 12px;
     }
+    /* 왼쪽: 핑크원 공식 로고 구성 그대로 (심볼 + 대한예수교/장로회 + 센텀장로교회) */
     .brand {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 5px;
       min-width: 0;
-    }
-    .brand-icon {
-      width: 22px;
-      height: 26px;
       flex-shrink: 0;
     }
-    .church-name {
-      font-size: 17px;
-      font-weight: 800;
-      letter-spacing: -0.4px;
-      white-space: nowrap;
+    .brand-icon {
+      width: 19px;
+      height: 23px;
+      flex-shrink: 0;
     }
+    .brand-denom {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      line-height: 1.15;
+      font-size: 8.5px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.95);
+      white-space: nowrap;
+      letter-spacing: -0.3px;
+    }
+    .brand-denom span:last-child {
+      display: flex;
+      justify-content: space-between;
+    }
+    .church-name {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      white-space: nowrap;
+      margin-left: 1px;
+    }
+    /* 오른쪽: 연도·날짜만 ("주보" 제외, 줄바꿈 없음) */
     .jubo-date {
-      font-size: 13px;
+      font-size: 12px;
       background: rgba(255, 255, 255, 0.18);
-      padding: 4px 10px;
+      padding: 4px 9px;
       border-radius: 999px;
       font-weight: 600;
       white-space: nowrap;
       flex-shrink: 0;
+    }
+    /* 아주 작은 스마트폰 화면(350px 이하) 대응 */
+    @media (max-width: 350px) {
+      .brand-denom { font-size: 7.5px; }
+      .church-name { font-size: 14px; }
+      .jubo-date { font-size: 11px; padding: 3px 7px; }
     }
     .tabs {
       display: grid;
@@ -195,6 +220,10 @@
           <rect x="16" y="2" width="8" height="44" rx="1.5" fill="#d32f2f"/>
           <rect x="2" y="13" width="36" height="8" rx="1.5" fill="#d32f2f"/>
         </svg>
+        <div class="brand-denom">
+          <span>대한예수교</span>
+          <span><span>장</span><span>로</span><span>회</span></span>
+        </div>
         <span class="church-name">센텀장로교회</span>
       </div>
       <div class="jubo-date" id="jubo-title">불러오는 중...</div>
@@ -231,8 +260,12 @@
         const res = await fetch(`data.json?t=${cacheBuster}`);
         const data = await res.json();
         const rawTitle = data.title || '';
-        const cleanDate = rawTitle.replace(/\s*주보\s*$/, '').trim();
-        document.getElementById('jubo-title').textContent = cleanDate || '최신 주보';
+        // "주보" 제거 및 "11월22일" -> "11월 22일" 띄어쓰기 정리
+        const cleanDate = rawTitle
+          .replace(/\s*주보\s*/g, '')
+          .replace(/월(\d)/, '월 $1')
+          .trim();
+        document.getElementById('jubo-title').textContent = cleanDate || '최신';
         if (data.source_url) {
           document.getElementById('source-link').href = data.source_url;
         }
