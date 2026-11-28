@@ -37,7 +37,6 @@
       gap: 6px;
       padding: 10px 12px;
     }
-    /* 왼쪽: 핑크원 공식 로고 구성 그대로 (심볼 + 대한예수교/장로회 + 센텀장로교회) */
     .brand {
       display: flex;
       align-items: center;
@@ -72,21 +71,35 @@
       white-space: nowrap;
       margin-left: 1px;
     }
-    /* 오른쪽: 연도·날짜만 ("주보" 제외, 줄바꿈 없음) */
-    .jubo-date {
+    /* 클릭 가능한 날짜 선택 버튼 */
+    .jubo-date-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
       font-size: 12px;
-      background: rgba(255, 255, 255, 0.18);
-      padding: 4px 9px;
-      border-radius: 999px;
       font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
       white-space: nowrap;
       flex-shrink: 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: background 0.15s ease;
     }
-    /* 아주 작은 스마트폰 화면(350px 이하) 대응 */
+    .jubo-date-btn:active {
+      background: rgba(255, 255, 255, 0.3);
+    }
+    .jubo-date-arrow {
+      font-size: 10px;
+      opacity: 0.9;
+    }
     @media (max-width: 350px) {
       .brand-denom { font-size: 7.5px; }
       .church-name { font-size: 14px; }
-      .jubo-date { font-size: 11px; padding: 3px 7px; }
+      .jubo-date-btn { font-size: 11px; padding: 4px 8px; }
     }
     .tabs {
       display: grid;
@@ -209,6 +222,88 @@
       color: var(--primary);
       text-decoration: underline;
     }
+
+    /* 날짜 선택 모달 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: rgba(0, 0, 0, 0.5);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .modal-sheet {
+      width: 100%;
+      max-width: 520px;
+      max-height: 70vh;
+      background: #fff;
+      border-radius: 16px 16px 0 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.2);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      background: #f8fafc;
+    }
+    .modal-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+    .modal-close {
+      appearance: none;
+      border: none;
+      background: transparent;
+      font-size: 20px;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+    .date-list {
+      overflow-y: auto;
+      padding: 8px 12px 20px;
+    }
+    .date-item {
+      width: 100%;
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 600;
+      padding: 13px 16px;
+      margin-bottom: 8px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      text-align: left;
+    }
+    .date-item.selected {
+      border-color: var(--primary);
+      background: var(--primary-light);
+      color: var(--primary);
+    }
+    .badge-latest {
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--primary);
+      color: #fff;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-left: 6px;
+    }
   </style>
 </head>
 <body>
@@ -226,7 +321,10 @@
         </div>
         <span class="church-name">센텀장로교회</span>
       </div>
-      <div class="jubo-date" id="jubo-title">불러오는 중...</div>
+      <button class="jubo-date-btn" id="date-picker-btn" type="button" aria-label="다른 날짜 주보 선택">
+        <span id="jubo-title">불러오는 중...</span>
+        <span class="jubo-date-arrow">▾</span>
+      </button>
     </div>
     <nav class="tabs" id="tabs" aria-label="주보 페이지 선택"></nav>
   </header>
@@ -249,40 +347,111 @@
     <button class="nav-btn primary" id="next-btn">다음 ▶</button>
   </div>
 
+  <!-- 다른 날짜 주보 선택 모달 -->
+  <div class="modal-backdrop" id="date-modal" role="dialog" aria-modal="true" aria-label="주보 날짜 선택">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div class="modal-title">다른 날짜 주보 선택</div>
+        <button class="modal-close" id="modal-close-btn" type="button" aria-label="닫기">✕</button>
+      </div>
+      <div class="date-list" id="date-list"></div>
+    </div>
+  </div>
+
   <script>
-    let pages = [];
+    let issues = [];
+    let currentIssueIdx = 0;
     let currentIdx = 0;
     let showAll = false;
     let cacheBuster = Date.now();
+
+    function formatDateLabel(raw) {
+      return (raw || '')
+        .replace(/\s*주보\s*/g, '')
+        .replace(/월(\d)/, '월 $1')
+        .trim();
+    }
 
     async function init() {
       try {
         const res = await fetch(`data.json?t=${cacheBuster}`);
         const data = await res.json();
-        const rawTitle = data.title || '';
-        // "주보" 제거 및 "11월22일" -> "11월 22일" 띄어쓰기 정리
-        const cleanDate = rawTitle
-          .replace(/\s*주보\s*/g, '')
-          .replace(/월(\d)/, '월 $1')
-          .trim();
-        document.getElementById('jubo-title').textContent = cleanDate || '최신';
         if (data.source_url) {
           document.getElementById('source-link').href = data.source_url;
         }
-        pages = data.pages || [];
+        if (Array.isArray(data.issues) && data.issues.length > 0) {
+          issues = data.issues.map(item => ({
+            date: item.date,
+            label: formatDateLabel(item.label),
+            pages: item.pages || []
+          }));
+        } else {
+          issues = [{
+            date: 'latest',
+            label: formatDateLabel(data.title) || '최신',
+            pages: data.pages || []
+          }];
+        }
       } catch (e) {
-        pages = [
-          { id: 1, label: '1. 예배순서', file: 'images/page1.png' },
-          { id: 2, label: '2. 교회소식', file: 'images/page2.png' },
-          { id: 3, label: '3. 사랑방·예물', file: 'images/page3.png' },
-          { id: 4, label: '4. 봉사안내', file: 'images/page4.png' }
-        ];
+        issues = [{
+          date: 'fallback',
+          label: '최신',
+          pages: [
+            { id: 1, label: '1. 예배순서', file: 'images/page1.png' },
+            { id: 2, label: '2. 교회소식', file: 'images/page2.png' },
+            { id: 3, label: '3. 사랑방·예물', file: 'images/page3.png' },
+            { id: 4, label: '4. 봉사안내', file: 'images/page4.png' }
+          ]
+        }];
       }
+      renderDateButton();
+      renderDateList();
       renderTabs();
       renderViewer();
     }
 
+    function getCurrentPages() {
+      return (issues[currentIssueIdx] && issues[currentIssueIdx].pages) || [];
+    }
+
+    function renderDateButton() {
+      const cur = issues[currentIssueIdx];
+      document.getElementById('jubo-title').textContent = cur ? cur.label : '날짜 선택';
+    }
+
+    function renderDateList() {
+      const listEl = document.getElementById('date-list');
+      listEl.innerHTML = '';
+      issues.forEach((item, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'date-item' + (idx === currentIssueIdx ? ' selected' : '');
+        const badge = idx === 0 ? '<span class="badge-latest">최신</span>' : '';
+        const check = idx === currentIssueIdx ? '<span>✓</span>' : '';
+        btn.innerHTML = `<span>${item.label}${badge}</span>${check}`;
+        btn.onclick = () => {
+          currentIssueIdx = idx;
+          currentIdx = 0;
+          closeModal();
+          renderDateButton();
+          renderDateList();
+          updateUI();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+        listEl.appendChild(btn);
+      });
+    }
+
+    function openModal() {
+      document.getElementById('date-modal').classList.add('open');
+    }
+
+    function closeModal() {
+      document.getElementById('date-modal').classList.remove('open');
+    }
+
     function renderTabs() {
+      const pages = getCurrentPages();
       const tabsEl = document.getElementById('tabs');
       tabsEl.innerHTML = '';
       pages.forEach((p, idx) => {
@@ -300,6 +469,7 @@
     }
 
     function renderViewer() {
+      const pages = getCurrentPages();
       const container = document.getElementById('viewer-container');
       container.innerHTML = '';
       const list = showAll ? pages : [pages[currentIdx]];
@@ -333,6 +503,12 @@
       renderViewer();
     }
 
+    document.getElementById('date-picker-btn').onclick = openModal;
+    document.getElementById('modal-close-btn').onclick = closeModal;
+    document.getElementById('date-modal').onclick = (e) => {
+      if (e.target.id === 'date-modal') closeModal();
+    };
+
     document.getElementById('prev-btn').onclick = () => {
       if (currentIdx > 0) {
         currentIdx--;
@@ -342,6 +518,7 @@
     };
 
     document.getElementById('next-btn').onclick = () => {
+      const pages = getCurrentPages();
       if (currentIdx < pages.length - 1) {
         currentIdx++;
         updateUI();
