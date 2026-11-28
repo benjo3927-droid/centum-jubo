@@ -1,0 +1,27 @@
+{
+  "title": "2026년 11월 22일 주보",
+  "updated_at": "2026-11-28 21:00 KST",
+  "source_url": "https://www.centum.org/?idx=c65f8e88d2084f/c65f8e997208a8",
+  "pages": [
+    {
+      "id": 1,
+      "label": "1. 예배순서",
+      "file": "images/page1.png"
+    },
+    {
+      "id": 2,
+      "label": "2. 교회소식",
+      "file": "images/page2.png"
+    },
+    {
+      "id": 3,
+      "label": "3. 사랑방·예물",
+      "file": "images/page3.png"
+    },
+    {
+      "id": 4,
+      "label": "4. 봉사안내",
+      "file": "images/page4.png"
+    }
+  ]
+}

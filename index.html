@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+  <title>센텀장로교회 모바일 주보</title>
+  <style>
+    :root {
+      --primary: #1f4e79;
+      --primary-light: #e8f1f8;
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --text: #1a1a1a;
+      --muted: #5a6573;
+      --border: #dce3eb;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      padding-bottom: 84px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    }
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px 8px;
+    }
+    .church-name {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+    .jubo-date {
+      font-size: 13px;
+      background: rgba(255, 255, 255, 0.18);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 500;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+    }
+    .tab-btn {
+      appearance: none;
+      border: none;
+      background: #fff;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 12px 4px;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      transition: all 0.15s ease;
+      word-break: keep-all;
+    }
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+      background: var(--primary-light);
+    }
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 12px 10px;
+    }
+    .hint-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      padding: 0 4px;
+    }
+    .mode-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .viewer-card {
+      background: var(--card);
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+    .page-title-bar {
+      background: #f0f4f8;
+      color: var(--primary);
+      font-size: 14px;
+      font-weight: 700;
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .page-img {
+      display: block;
+      width: 100%;
+      height: auto;
+      touch-action: pinch-zoom pan-y pan-x;
+    }
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      background: #fff;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.06);
+    }
+    .nav-btn {
+      appearance: none;
+      border: 1px solid var(--primary);
+      background: #fff;
+      color: var(--primary);
+      font-size: 14px;
+      font-weight: 700;
+      padding: 9px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      min-width: 96px;
+    }
+    .nav-btn.primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .nav-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+    .page-indicator {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 16px;
+      line-height: 1.6;
+    }
+    footer a {
+      color: var(--primary);
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-top">
+      <div class="church-name">센텀장로교회 주보</div>
+      <div class="jubo-date" id="jubo-title">불러오는 중...</div>
+    </div>
+    <nav class="tabs" id="tabs" aria-label="주보 페이지 선택"></nav>
+  </header>
+
+  <main>
+    <div class="hint-bar">
+      <span>두 손가락으로 확대해서 크게 보실 수 있습니다</span>
+      <button class="mode-btn" id="toggle-mode">전체 한 번에 보기</button>
+    </div>
+    <div id="viewer-container"></div>
+    <footer>
+      <div>환경을 생각하는 종이 없는 모바일 주보</div>
+      <div><a id="source-link" href="https://www.centum.org/?idx=c65f8e88d2084f/c65f8e997208a8" target="_blank" rel="noopener">센텀장로교회 홈페이지 바로가기</a></div>
+    </footer>
+  </main>
+
+  <div class="bottom-nav" id="bottom-nav">
+    <button class="nav-btn" id="prev-btn">◀ 이전</button>
+    <div class="page-indicator" id="page-indicator">1 / 4</div>
+    <button class="nav-btn primary" id="next-btn">다음 ▶</button>
+  </div>
+
+  <script>
+    let pages = [];
+    let currentIdx = 0;
+    let showAll = false;
+    let cacheBuster = Date.now();
+
+    async function init() {
+      try {
+        const res = await fetch(`data.json?t=${cacheBuster}`);
+        const data = await res.json();
+        document.getElementById('jubo-title').textContent = data.title || '최신 주보';
+        if (data.source_url) {
+          document.getElementById('source-link').href = data.source_url;
+        }
+        pages = data.pages || [];
+      } catch (e) {
+        pages = [
+          { id: 1, label: '1. 예배순서', file: 'images/page1.png' },
+          { id: 2, label: '2. 교회소식', file: 'images/page2.png' },
+          { id: 3, label: '3. 사랑방·예물', file: 'images/page3.png' },
+          { id: 4, label: '4. 봉사안내', file: 'images/page4.png' }
+        ];
+      }
+      renderTabs();
+      renderViewer();
+    }
+
+    function renderTabs() {
+      const tabsEl = document.getElementById('tabs');
+      tabsEl.innerHTML = '';
+      pages.forEach((p, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'tab-btn' + (!showAll && idx === currentIdx ? ' active' : '');
+        btn.textContent = p.label;
+        btn.onclick = () => {
+          showAll = false;
+          currentIdx = idx;
+          updateUI();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+        tabsEl.appendChild(btn);
+      });
+    }
+
+    function renderViewer() {
+      const container = document.getElementById('viewer-container');
+      container.innerHTML = '';
+      const list = showAll ? pages : [pages[currentIdx]];
+      list.forEach((p) => {
+        if (!p) return;
+        const card = document.createElement('section');
+        card.className = 'viewer-card';
+        card.innerHTML = `
+          <div class="page-title-bar">${p.label}</div>
+          <img class="page-img" src="${p.file}?t=${cacheBuster}" alt="${p.label}" loading="lazy" />
+        `;
+        container.appendChild(card);
+      });
+
+      const bottomNav = document.getElementById('bottom-nav');
+      const modeBtn = document.getElementById('toggle-mode');
+      if (showAll) {
+        bottomNav.style.display = 'none';
+        modeBtn.textContent = '1쪽씩 나누어 보기';
+      } else {
+        bottomNav.style.display = 'flex';
+        modeBtn.textContent = '전체 한 번에 보기';
+        document.getElementById('page-indicator').textContent = `${currentIdx + 1} / ${pages.length}`;
+        document.getElementById('prev-btn').disabled = currentIdx === 0;
+        document.getElementById('next-btn').disabled = currentIdx === pages.length - 1;
+      }
+    }
+
+    function updateUI() {
+      renderTabs();
+      renderViewer();
+    }
+
+    document.getElementById('prev-btn').onclick = () => {
+      if (currentIdx > 0) {
+        currentIdx--;
+        updateUI();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+
+    document.getElementById('next-btn').onclick = () => {
+      if (currentIdx < pages.length - 1) {
+        currentIdx++;
+        updateUI();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+
+    document.getElementById('toggle-mode').onclick = () => {
+      showAll = !showAll;
+      updateUI();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    init();
+  </script>
+</body>
+</html>
