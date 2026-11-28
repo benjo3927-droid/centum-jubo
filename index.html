@@ -171,13 +171,17 @@
   </style>
 </head>
 <body>
-  <header>
-    <div class="header-top">
-      <div class="church-name">센텀장로교회 주보</div>
-      <div class="jubo-date" id="jubo-title">불러오는 중...</div>
+<header>
+  <div class="header-top" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 16px;">
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <!-- 핑크원 속 원본 공식 로고 반영 (마크 + 텍스트) -->
+      <img src="https://www.centum.org/_files/6H1KXhy6X.jpeg" alt="센텀장로교회 로고" style="height: 24px; width: auto;" />
+      <span class="church-name" style="font-size: 15px; font-weight: 700; color: #fff; white-space: nowrap;">주보</span>
     </div>
-    <nav class="tabs" id="tabs" aria-label="주보 페이지 선택"></nav>
-  </header>
+    <div class="jubo-date" id="jubo-title" style="font-size: 12px; background: rgba(255, 255, 255, 0.18); padding: 4px 10px; border-radius: 999px; font-weight: 500; white-space: nowrap;">2026년 11월 22일 주보</div>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="주보 페이지 선택"></nav>
+</header>
 
   <main>
     <div class="hint-bar">
